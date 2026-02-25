@@ -1,0 +1,7 @@
+namespace note_app_backend.DTOs;
+
+public class AuthResponse
+{
+    public string Token { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+}

@@ -1,0 +1,72 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: noteapp-db
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=Password#2026!
+    ports:
+      - "1433:1433"
+    volumes:
+      - db-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "Password#2026!", "-C", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - noteapp-network
+
+  db-init:
+    image: mcr.microsoft.com/mssql-tools
+    container_name: noteapp-db-init
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./init-db.sql:/init-db.sql
+    command: >
+      sh -c "
+        echo 'Waiting for SQL Server to be ready...' &&
+        sleep 5 &&
+        /opt/mssql-tools/bin/sqlcmd -S db -U sa -P Password#2026! -i /init-db.sql &&
+        echo 'Database initialized successfully!'
+      "
+    networks:
+      - noteapp-network
+
+  backend:
+    build: ./note-app-backend
+    container_name: noteapp-backend
+    environment:
+      - ConnectionStrings__DefaultConnection=Server=db;Database=NoteDb;User Id=sa;Password=Password#2026!;TrustServerCertificate=True
+      - ASPNETCORE_ENVIRONMENT=Development
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+    networks:
+      - noteapp-network
+
+  frontend:
+    build: 
+      context: ./note-app-frontend
+      args:
+        - VITE_API_URL=http://localhost:8080/api
+    container_name: noteapp-frontend
+    ports:
+      - "3000:4173"
+    depends_on:
+      - backend
+    networks:
+      - noteapp-network
+
+volumes:
+  db-data:
+
+networks:
+  noteapp-network:
+    driver: bridge

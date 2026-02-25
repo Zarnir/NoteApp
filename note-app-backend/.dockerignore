@@ -1,0 +1,6 @@
+**/.vs
+**/bin
+**/obj
+**/*.user
+**/.vscode
+**/node_modules
